@@ -320,7 +320,8 @@ def test_checkpoint_rollback_on_error(tmp_path):
         assert old == {"a": {"id": 1}}
 
 
-def test_cancelled_poll_waits_for_checkpoint_before_retry(tmp_path, monkeypatch):
+@pytest.mark.parametrize("fail", [False, True])
+def test_cancelled_poll_waits_for_checkpoint_before_retry(tmp_path, monkeypatch, fail):
     import threading
     from kwork import monitor
 
@@ -334,6 +335,8 @@ def test_cancelled_poll_waits_for_checkpoint_before_retry(tmp_path, monkeypatch)
         def delay(*args):
             loop.call_soon_threadsafe(started.set)
             assert release.wait(5)
+            if fail and not args[-1].get("offer:4"):
+                raise OSError("disk error")
             return persist(*args)
 
         monkeypatch.setattr(monitor, "_persist", delay)
@@ -353,7 +356,10 @@ def test_cancelled_poll_waits_for_checkpoint_before_retry(tmp_path, monkeypatch)
             release.set()
         with pytest.raises(asyncio.CancelledError):
             await first
-        assert (await second)[0].type == "offer.created"
+        if fail:
+            assert await second == []
+        else:
+            assert (await second)[0].type == "offer.created"
         assert await m.poll() == []
 
     asyncio.run(run())

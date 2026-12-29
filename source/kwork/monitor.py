@@ -182,15 +182,15 @@ class KworkMonitor:
                 )
                 # Cancellation cannot stop a running SQLite write. Keep the poll lock
                 # until it finishes so a retry cannot commit ahead of this snapshot.
-                cancelled = False
+                cancelled: asyncio.CancelledError | None = None
                 while not worker.done():
                     try:
-                        await asyncio.shield(worker)
-                    except asyncio.CancelledError:
-                        cancelled = True
+                        await asyncio.wait({worker})
+                    except asyncio.CancelledError as exc:
+                        cancelled = exc
+                if cancelled is not None:
+                    raise cancelled from worker.exception()
                 events = worker.result()
-                if cancelled:
-                    raise asyncio.CancelledError
             self._account = actor.id
             return events
 
