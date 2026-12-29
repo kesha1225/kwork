@@ -50,12 +50,12 @@ proxy = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/kesha1225/pykwork"
-Repository = "https://github.com/kesha1225/pykwork"
-Issues = "https://github.com/kesha1225/pykwork/issues"
-Documentation = "https://github.com/kesha1225/pykwork/blob/HEAD/docs/index.md"
-Changelog = "https://github.com/kesha1225/pykwork/blob/HEAD/CHANGELOG.md"
-Security = "https://github.com/kesha1225/pykwork/blob/HEAD/SECURITY.md"
+Homepage = "https://github.com/kesha1225/kwork"
+Repository = "https://github.com/kesha1225/kwork"
+Issues = "https://github.com/kesha1225/kwork/issues"
+Documentation = "https://kesha1225.github.io/kwork/"
+"Release history" = "https://pypi.org/project/kwork/#history"
+Security = "https://github.com/kesha1225/kwork/security"
 
 [tool.setuptools]
 packages = ["kwork", "kwork.schema"]

@@ -1,7 +1,8 @@
 site_name: kwork
+site_url: https://kesha1225.github.io/kwork/
 site_description: "Асинхронная Python-библиотека для работы с kwork.ru (aiohttp)"
-repo_name: kesha1225/pykwork
-repo_url: https://github.com/kesha1225/pykwork
+repo_name: kesha1225/kwork
+repo_url: https://github.com/kesha1225/kwork
 
 docs_dir: docs
 site_dir: site
