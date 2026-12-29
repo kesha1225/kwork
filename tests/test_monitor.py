@@ -103,3 +103,14 @@ def test_account_changed_during_read():
         assert (await m.poll())[0].type == "offer.created"
 
     asyncio.run(run())
+
+
+def test_extra_sender_metadata_is_not_a_message():
+    async def run():
+        dialog = {"user_id": 2, "unread": 1, "last_message": "hello", "time": 123}
+        enriched = dialog | {"lastMessage": {"fromUserId": 2, "message": "hello", "time": 123}}
+        m = KworkMonitor(client(page(dialogs=[dialog]), page(dialogs=[enriched])))
+        assert await m.poll() == []
+        assert await m.poll() == []
+
+    asyncio.run(run())
