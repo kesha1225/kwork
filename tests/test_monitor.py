@@ -363,3 +363,27 @@ def test_cancelled_poll_waits_for_checkpoint_before_retry(tmp_path, monkeypatch,
         assert await m.poll() == []
 
     asyncio.run(run())
+
+
+def test_client_replaced_while_committing(tmp_path, monkeypatch):
+    from kwork import monitor
+
+    persist = monitor._persist
+
+    async def run():
+        m = KworkMonitor(
+            client(page(), page(offers=[dict(id=4)])), state_path=tmp_path / "state.db"
+        )
+        await m.poll()
+        loop = asyncio.get_running_loop()
+        replacement = client()
+
+        def replace(*args):
+            loop.call_soon_threadsafe(setattr, m, "client", replacement)
+            return persist(*args)
+
+        monkeypatch.setattr(monitor, "_persist", replace)
+        with pytest.raises(ValueError, match="client changed"):
+            await m.poll()
+
+    asyncio.run(run())

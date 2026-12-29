@@ -191,6 +191,8 @@ class KworkMonitor:
                 if cancelled is not None:
                     raise cancelled from worker.exception()
                 events = worker.result()
+                if self.client is not client:
+                    raise ValueError("client changed during checkpoint")
             self._account = actor.id
             return events
 
