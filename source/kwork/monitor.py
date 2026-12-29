@@ -21,6 +21,11 @@ class MonitorEvent:
 _State = dict[str, dict[str, Any]]
 
 
+def _put(rows: _State, key: str, item: dict[str, Any]) -> None:
+    if rows.setdefault(key, item) != item:
+        raise ValueError(f"conflicting rows for {key}")
+
+
 def _rows(page: MonitorPage, account: int) -> _State:
     rows: _State = {
         f"connects:{account}": page.connects.model_dump(include={"active_connects", "all_connects"})
@@ -28,25 +33,31 @@ def _rows(page: MonitorPage, account: int) -> _State:
     for project in page.projects:
         if not project.id:
             raise ValueError("missing project ID")
-        rows[f"project:{project.id}"] = project.model_dump(
-            exclude={"time_left", "is_viewed", "profile_picture"}
+        _put(
+            rows,
+            f"project:{project.id}",
+            project.model_dump(exclude={"time_left", "is_viewed", "profile_picture"}),
         )
     for offer in page.offers:
-        rows[f"offer:{offer.id}"] = offer.model_dump()
+        _put(rows, f"offer:{offer.id}", offer.model_dump())
     for order in page.orders:
-        rows[f"order:{order.id}"] = order.model_dump()
+        _put(rows, f"order:{order.id}", order.model_dump())
     for dialog in page.dialogs:
         if not dialog.user_id:
             raise ValueError("missing dialog user ID")
         last = dialog.last_message_obj
-        rows[f"dialog:{dialog.user_id}"] = {
-            "text": (last.message if last else None) or dialog.last_message,
-            "time": (last.time if last else None) or dialog.time,
-            "sender": last.from_user_id if last else None,
-            "unread": bool(
-                dialog.unread_count or dialog.unread or (last.unread if last else False)
-            ),
-        }
+        _put(
+            rows,
+            f"dialog:{dialog.user_id}",
+            {
+                "text": (last.message if last else None) or dialog.last_message,
+                "time": (last.time if last else None) or dialog.time,
+                "sender": last.from_user_id if last else None,
+                "unread": bool(
+                    dialog.unread_count or dialog.unread or (last.unread if last else False)
+                ),
+            },
+        )
     return rows
 
 

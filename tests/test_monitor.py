@@ -114,3 +114,15 @@ def test_extra_sender_metadata_is_not_a_message():
         assert await m.poll() == []
 
     asyncio.run(run())
+
+
+def test_conflicting_duplicates_leave_snapshot_unchanged():
+    async def run():
+        a, b = [{"id": 2, "title": t} for t in "AB"]
+        m = KworkMonitor(client(page(projects=[a, a]), page(projects=[a, b]), page(projects=[a])))
+        assert await m.poll() == []
+        with pytest.raises(ValueError, match="conflicting"):
+            await m.poll()
+        assert await m.poll() == []
+
+    asyncio.run(run())
