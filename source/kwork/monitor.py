@@ -152,13 +152,23 @@ class KworkMonitor:
     ) -> None:
         if isinstance(interval, bool) or not math.isfinite(interval) or interval <= 0:
             raise ValueError("interval must be positive and finite")
-        self.client = client
+        self._client = client
         self.interval = interval
         self._feedback = feedback
         self._path = Path(state_path).absolute() if state_path is not None else None
         self._lock = asyncio.Lock()
         self._account: int | None = None
         self._state: _State = {}
+
+    @property
+    def client(self) -> KworkClient:
+        return self._client
+
+    @client.setter
+    def client(self, value: KworkClient) -> None:
+        if self._lock.locked():
+            raise ValueError("account changed during poll: cannot replace client")
+        self._client = value
 
     async def poll(self) -> list[MonitorEvent]:
         """Read changes since the last successful poll without marking messages read."""
@@ -171,7 +181,7 @@ class KworkMonitor:
             rows = _rows(page, actor.id)
             if self._feedback:
                 rows.update(await _feedback_rows(client, actor, page))
-            if (await client.get_me()).id != actor.id or self.client is not client:
+            if (await client.get_me()).id != actor.id:
                 raise ValueError("account changed during poll")
             if self._path is None:
                 events = _events(rows, self._state if self._account is not None else None)
@@ -191,8 +201,6 @@ class KworkMonitor:
                 if cancelled is not None:
                     raise cancelled from worker.exception()
                 events = worker.result()
-                if self.client is not client:
-                    raise ValueError("client changed during checkpoint")
             self._account = actor.id
             return events
 

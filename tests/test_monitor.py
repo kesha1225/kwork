@@ -375,15 +375,17 @@ def test_client_replaced_while_committing(tmp_path, monkeypatch):
             client(page(), page(offers=[dict(id=4)])), state_path=tmp_path / "state.db"
         )
         await m.poll()
-        loop = asyncio.get_running_loop()
-        replacement = client()
+        original = m.client
 
         def replace(*args):
-            loop.call_soon_threadsafe(setattr, m, "client", replacement)
+            with pytest.raises(ValueError, match="cannot replace client"):
+                m.client = client()
             return persist(*args)
 
         monkeypatch.setattr(monitor, "_persist", replace)
-        with pytest.raises(ValueError, match="client changed"):
-            await m.poll()
+        assert (await m.poll())[0].type == "offer.created"
+        assert m.client is original
+        m.client = client(page(offers=[dict(id=4)]))
+        assert await m.poll() == []
 
     asyncio.run(run())
