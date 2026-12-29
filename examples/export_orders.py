@@ -11,7 +11,7 @@ from kwork.schema import MonitorPage
 
 
 def export_orders(page: MonitorPage, output: TextIO) -> None:
-    writer = csv.writer(output)
+    writer = csv.writer(output, lineterminator="\n")
     writer.writerow(["id", "status", "price", "unread_tracks"])
     for order in page.orders:
         writer.writerow([order.id, order.status, order.price, order.unread_tracks])

@@ -22,7 +22,7 @@ def test_export_does_not_include_titles_or_dialogs():
             "orders": [{"id": 42, "status": 1, "price": 1000, "display_title": "=1+2"}],
         }
     )
-    output = io.StringIO()
+    output = io.StringIO(newline="\r\n")
     runpy.run_path(str(EXAMPLES / "export_orders.py"))["export_orders"](page, output)
     assert list(csv.reader(output.getvalue().splitlines())) == [
         ["id", "status", "price", "unread_tracks"],
