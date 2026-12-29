@@ -108,17 +108,16 @@ async def _feedback_rows(client: KworkClient, actor: Actor, page: MonitorPage) -
     response = await client.user_reviews(user_id=actor.id, type="all", page=1)
     for feedback in TypeAdapter(list[_Feedback]).validate_python(response["response"]):
         _put(rows, f"review:{feedback.id}", feedback.model_dump())
-    for order in page.orders:
-        if not order.unread_tracks:
-            continue
-        result = await client.get_tracks(orderId=order.id, limit=30)
+    tracks: _State = {}
+    for order_id in dict.fromkeys(order.id for order in page.orders if order.unread_tracks):
+        result = await client.get_tracks(orderId=order_id, limit=30)
         for track in TypeAdapter(list[_Track]).validate_python(result["response"]["messages"]):
-            if track.is_unread and track.from_id != actor.id:
-                _put(
-                    rows,
-                    f"track:{order.id}:{track.id}",
-                    track.model_dump() | {"order_id": order.id},
-                )
+            _put(
+                tracks, f"track:{order_id}:{track.id}", track.model_dump() | {"order_id": order_id}
+            )
+    for key, entry in tracks.items():
+        if entry["is_unread"] and entry["from_id"] != actor.id:
+            rows[key] = entry
     return rows
 
 

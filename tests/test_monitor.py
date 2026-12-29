@@ -233,3 +233,16 @@ def test_feedback_error_does_not_consume_changes():
         api.get_tracks.assert_not_called()
 
     asyncio.run(run())
+
+
+def test_conflicting_order_tracks_are_not_filtered_away():
+    async def run():
+        api = client(page(orders=[dict(id=4, status=1, unread_tracks=1)]))
+        api.user_reviews.return_value = {"response": []}
+        api.get_tracks.return_value = {
+            "response": {"messages": [dict(id=5, from_id=2, is_unread=b) for b in [True, False]]}
+        }
+        with pytest.raises(ValueError, match="conflicting"):
+            await KworkMonitor(api, feedback=True).poll()
+
+    asyncio.run(run())
