@@ -18,6 +18,7 @@ theme:
   name: material
   language: ru
   features:
+    - content.code.copy
     - navigation.instant
     - navigation.sections
     - navigation.top
@@ -27,7 +28,7 @@ theme:
 nav:
   - Главная: index.md
   - Быстрый старт: getting-started.md
-  - Гайд (подробно): guide.md
+  - Руководство: guide.md
   - API-справка: api.md
   - Разработка: development.md
 
@@ -35,7 +36,10 @@ markdown_extensions:
   - admonition
   - attr_list
   - pymdownx.details
-  - pymdownx.superfences
+  - fenced_code
+  - codehilite:
+      css_class: highlight
+      guess_lang: false
   - toc:
       permalink: true
 
