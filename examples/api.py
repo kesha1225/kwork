@@ -1,10 +1,11 @@
 import asyncio
+import os
 
 from kwork import Kwork
 
 
 async def main() -> None:
-    async with Kwork(login="login", password="password") as api:
+    async with Kwork(login=os.environ["KWORK_LOGIN"], password=os.environ["KWORK_PASSWORD"]) as api:
         me = await api.get_me()
         print(f"Авторизован: {me.username} | Баланс: {me.free_amount} {me.currency}")
 
@@ -14,8 +15,8 @@ async def main() -> None:
         connects = await api.get_connects()
         print(f"Коннекты: {connects.all_connects} (активных: {connects.active_connects})")
 
-        dialogs = await api.get_all_dialogs()
-        print(f"Диалогов: {len(dialogs)}")
+        dialogs = await api.get_dialogs_page()
+        print(f"Диалогов на первой странице: {len(dialogs)}")
 
         categories = await api.get_categories()
         print(f"Категорий: {len(categories)}")

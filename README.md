@@ -1,4 +1,4 @@
-# kwork
+# Kwork API для Python
 
 [![CI](https://github.com/kesha1225/kwork/actions/workflows/ci.yml/badge.svg)](https://github.com/kesha1225/kwork/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/kwork.svg)](https://pypi.org/project/kwork/)
@@ -6,7 +6,13 @@
 [![License](https://img.shields.io/pypi/l/kwork.svg)](https://github.com/kesha1225/kwork/blob/master/LICENSE)
 [![Typing](https://img.shields.io/badge/typing-py.typed-informational.svg)](https://peps.python.org/pep-0561/)
 
-Асинхронная, типизированная Python-библиотека для работы с [kwork.ru](https://kwork.ru/) (aiohttp + Pydantic).
+Ищите проекты [Kwork](https://kwork.ru/) по бюджету, отслеживайте заказы, диалоги и отзывы. Асинхронный клиент для Python 3.12+ с типами Pydantic, WebSocket-ботом и мониторингом через SQLite.
+
+Unofficial async Python SDK for Kwork: project search, order tracking, messages and review notifications.
+
+- [Как узнать ID рубрики и найти проекты по бюджету](https://kesha1225.github.io/kwork/projects/)
+- [Как получать новые проекты в Telegram](https://kesha1225.github.io/kwork/telegram/)
+- [Как выгрузить заказы в CSV и отслеживать отзывы](https://kesha1225.github.io/kwork/orders/)
 
 ## Доверие и ограничения
 
@@ -16,7 +22,7 @@
 ## Установка
 
 ```bash
-uv add kwork
+uv add "kwork>=0.3.0"
 ```
 
 или последняя версия:
@@ -28,25 +34,28 @@ uv add git+https://github.com/kesha1225/kwork
 Альтернатива (pip):
 
 ```bash
-pip install kwork
+pip install "kwork>=0.3.0"
 ```
 
 Если нужен socks5-прокси:
 
 ```bash
-pip install "kwork[proxy]"
+pip install "kwork[proxy]>=0.3.0"
 ```
 
 ## Быстрый старт
 
+Задайте `KWORK_LOGIN` и `KWORK_PASSWORD` в окружении процесса. Не храните пароль в коде или истории команд. Для мониторинга нужен `kwork` версии 0.3.0 или новее.
+
 ```python
 import asyncio
+import os
 from kwork import Kwork
 
 async def main() -> None:
     async with Kwork(
-        login="login",
-        password="password",
+        login=os.environ["KWORK_LOGIN"],
+        password=os.environ["KWORK_PASSWORD"],
         timeout=30.0,
         retry_max_attempts=3,
     ) as api:
@@ -80,10 +89,6 @@ for order in page.orders:
 - [Разработка](https://kesha1225.github.io/kwork/development/)
 
 
-## Contributors
-
-- [@iamlostshe](https://github.com/iamlostshe)
-
 ## События продавца
 
 ```python
@@ -95,3 +100,7 @@ async def watch(api):
 ```
 
 Передайте открытый клиент. Первый опрос запоминает состояние без событий. Для разовой проверки используйте `await monitor.poll()` на том же экземпляре монитора.
+
+## Contributors
+
+- [@iamlostshe](https://github.com/iamlostshe)

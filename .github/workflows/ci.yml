@@ -54,7 +54,9 @@ jobs:
 
       - name: BasedPyright
         if: matrix.python-version == '3.12'
-        run: uv run basedpyright
+        run: |
+          uv run basedpyright
+          uv run basedpyright examples
 
       - name: Unit tests (pytest)
         run: uv run pytest -q

@@ -1,9 +1,13 @@
 import asyncio
+import os
 
 from kwork import KworkBot
 from kwork.schema import Message
 
-bot = KworkBot(login="login", password="password")
+if os.environ.get("KWORK_AUTO_REPLY") != "yes":
+    raise SystemExit("Set KWORK_AUTO_REPLY=yes to send real replies.")
+
+bot = KworkBot(login=os.environ["KWORK_LOGIN"], password=os.environ["KWORK_PASSWORD"])
 
 
 @bot.message_handler(on_start=True)

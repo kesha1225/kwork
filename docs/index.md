@@ -1,11 +1,15 @@
-# kwork
+# Kwork API для Python
 
-Асинхронный клиент для **Kwork** на Python 3.12 и новее. Позволяет искать проекты, отправлять отклики и получать сообщения.
+Неофициальный асинхронный клиент для **Kwork** на Python 3.12 и новее. Позволяет искать проекты, отправлять отклики и получать сообщения.
+
+- [Как узнать ID рубрики и найти проекты по бюджету](projects.md)
+- [Как получать новые проекты в Telegram](telegram.md)
+- [Как выгрузить заказы в CSV и отслеживать отзывы](orders.md)
 
 ## Установка
 
 ```bash
-pip install kwork
+pip install "kwork>=0.3.0"
 ```
 
 ## Возможности
@@ -18,17 +22,20 @@ pip install kwork
 
 ## Быстрый старт
 
-Укажите логин и пароль от Kwork. Пример выводит имя пользователя, доступный баланс и валюту.
+Задайте `KWORK_LOGIN` и `KWORK_PASSWORD` в окружении процесса. Не храните пароль в коде или истории команд. Для мониторинга нужен `kwork` версии 0.3.0 или новее.
+
+Пример выводит имя пользователя, доступный баланс и валюту.
 
 ```python
 import asyncio
+import os
 from kwork import Kwork
 
 
 async def main() -> None:
     async with Kwork(
-        login="login",
-        password="password",
+        login=os.environ["KWORK_LOGIN"],
+        password=os.environ["KWORK_PASSWORD"],
         timeout=30.0,
         retry_max_attempts=3,
     ) as api:

@@ -1,4 +1,5 @@
 import asyncio
+import os
 import logging
 
 from kwork import Kwork
@@ -32,7 +33,7 @@ async def monitor(
 
 
 async def main() -> None:
-    async with Kwork(login="login", password="password") as api:
+    async with Kwork(login=os.environ["KWORK_LOGIN"], password=os.environ["KWORK_PASSWORD"]) as api:
         me = await api.get_me()
         log.info("Авторизован: %s", me.username)
 

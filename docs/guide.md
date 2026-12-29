@@ -7,32 +7,35 @@
 Рекомендуемый способ (через `uv`):
 
 ```bash
-uv add kwork
+uv add "kwork>=0.3.0"
 ```
 
 Альтернатива (pip):
 
 ```bash
-pip install kwork
+pip install "kwork>=0.3.0"
 ```
 
 Если нужен socks5-прокси:
 
 ```bash
-pip install "kwork[proxy]"
+pip install "kwork[proxy]>=0.3.0"
 ```
 
 ## Быстрый старт {#быстрый-старт}
 
+Задайте `KWORK_LOGIN` и `KWORK_PASSWORD` в окружении процесса. Не храните пароль в коде или истории команд. Для мониторинга нужен `kwork` версии 0.3.0 или новее.
+
 ```python
 import asyncio
+import os
 from kwork import Kwork
 
 
 async def main() -> None:
     async with Kwork(
-        login="login",
-        password="password",
+        login=os.environ["KWORK_LOGIN"],
+        password=os.environ["KWORK_PASSWORD"],
         timeout=30.0,
         retry_max_attempts=3,
     ) as api:
@@ -83,18 +86,19 @@ from kwork import Kwork  # алиас на KworkClient
 data = await api.request("post", "projects", use_token=True, categories="11,79")
 ```
 
-Запрос с body:
+Запрос с body отправляет настоящее сообщение. Укажите ID получателя только после проверки текста:
 
 ```python
 data = await api.request_with_body(
     "inboxCreate",
     use_token=True,
+    retry=False,
     user_id=123,
     body={"text": "Привет!"},
 )
 ```
 
-Multipart:
+Multipart (шаблон: замените имя метода, поля и путь на реальные):
 
 ```python
 data = await api.request_multipart(
@@ -131,49 +135,29 @@ print("projects:", len(projects))
 2. переход по ней выставляет web-cookie для `kwork.ru`
 3. дальше выполняется browser-like цепочка запросов для `/new_offer?...` и финальный `POST /api/offer/createoffer`
 
-Минимальный пример:
+[Пример отклика](https://github.com/kesha1225/kwork/blob/master/examples/web_exchange_offer.py) по умолчанию показывает текст и условия локально. Подготовьте файл `offer.txt` в UTF-8 (от 150 символов), замените ID, цену, срок и название:
 
-```python
-import asyncio
-from kwork import Kwork
-
-
-async def main() -> None:
-    async with Kwork(login="login", password="password") as api:
-        await api.web_login(url_to_redirect="/exchange")
-
-        resp = await api.web.submit_exchange_offer(
-            project_id=3094218,
-            offer_type="custom",
-            description="Добрый день! Готов предложить услугу.",
-            kwork_duration=3,
-            kwork_price=1000,
-            kwork_name="<div>Название предложения</div>",
-        )
-        print(resp["status"], resp["json"] or resp["text"][:200])
-
-
-asyncio.run(main())
+```bash
+uv run python examples/web_exchange_offer.py --project 123 --price 5000 --days 3 --title 'Название услуги' --description offer.txt
 ```
 
-Пример из репозитория: `examples/web_exchange_offer.py`.
-
-Важно:
-
-- это **web-endpoint**, он может меняться без предупреждения (это не часть OpenAPI `api.kwork.ru`)
+Только флаг `--send` отправляет реальный отклик и может потратить коннекты. После ошибки проверьте отклики на сайте перед повторной отправкой. Веб-метод не входит в OpenAPI и может измениться без предупреждения.
 
 ## Бот: `KworkBot` {#бот-kworkbot}
 
 `KworkBot` наследуется от `KworkClient` и слушает события через WebSocket:
 `wss://notice.kwork.ru/ws/public/{channel}`.
 
+Следующий код отправляет настоящие ответы. Для запуска ботов из `examples/` дополнительно задайте `KWORK_AUTO_REPLY=yes`.
+
 ```python
 import asyncio
+import os
 from kwork import KworkBot
 from kwork.schema import Message
 
 
-bot = KworkBot(login="login", password="password")
+bot = KworkBot(login=os.environ["KWORK_LOGIN"], password=os.environ["KWORK_PASSWORD"])
 
 
 @bot.message_handler(on_start=True)
@@ -199,27 +183,25 @@ asyncio.run(bot.run())
 Иногда `kwork.ru`/`api.kwork.ru` может отвечать антибот-сообщением вида:
 `"Подтвердите, что вы не робот"`.
 
-Что обычно помогает:
-
-- повторить попытку (иногда это разовая защита)
-- использовать другой IP (прокси)
+Остановите опрос и пройдите проверку на сайте Kwork.
 
 ### Как включить прокси
 
-1) Поставь extra-зависимость:
+1. Установите дополнительную зависимость:
 
 ```bash
-pip install "kwork[proxy]"
+pip install "kwork[proxy]>=0.3.0"
 ```
 
-2) Передай прокси в клиент/бот:
+2. Передайте прокси клиенту или боту:
 
 ```python
+import os
 from kwork import Kwork
 
 api = Kwork(
-    login="login",
-    password="password",
+    login=os.environ["KWORK_LOGIN"],
+    password=os.environ["KWORK_PASSWORD"],
     proxy="socks5://127.0.0.1:1080",
 )
 ```
@@ -235,11 +217,12 @@ api = Kwork(
 Ретраи настраиваются в конструкторе:
 
 ```python
+import os
 from kwork import Kwork
 
 api = Kwork(
-    login="login",
-    password="password",
+    login=os.environ["KWORK_LOGIN"],
+    password=os.environ["KWORK_PASSWORD"],
     retry_max_attempts=3,
     retry_backoff_base=0.5,
     retry_backoff_max=8.0,
@@ -253,22 +236,15 @@ api = Kwork(
 Папка `examples/`:
 
 - `examples/api.py` — базовая работа с API
-- `examples/dialogs.py` — диалоги/сообщения
+- `examples/dialogs.py` — сводки диалогов на первой странице
 - `examples/projects_monitor.py` — мониторинг проектов
 - `examples/bot.py`, `examples/auto_reply_bot.py` — боты
 - `examples/web_exchange_offer.py` — web-авторизация + отклик на бирже
 
-Запуск web-примера:
-
-```bash
-KWORK_LOGIN='...' KWORK_PASSWORD='...' KWORK_PROJECT_ID='3094218' uv run python examples/web_exchange_offer.py
-```
+- [Как узнать ID рубрики и найти проекты по бюджету](projects.md)
+- [Как получать новые проекты в Telegram](telegram.md)
+- [Как выгрузить заказы в CSV и отслеживать отзывы](orders.md)
 
 ## Разработка {#разработка}
 
-Локальные проверки:
-
-```bash
-uv run ruff check source/kwork examples
-uv run pyright -p pyrightconfig.json
-```
+[Проверки и сборка документации](development.md).

@@ -1,6 +1,6 @@
-site_name: kwork
+site_name: Kwork API для Python
 site_url: https://kesha1225.github.io/kwork/
-site_description: "Асинхронная Python-библиотека для работы с kwork.ru (aiohttp)"
+site_description: "Неофициальный Python SDK для Kwork: поиск проектов, заказы, сообщения, отзывы и уведомления в Telegram."
 repo_name: kesha1225/kwork
 repo_url: https://github.com/kesha1225/kwork
 
@@ -28,6 +28,10 @@ theme:
 nav:
   - Главная: index.md
   - Быстрый старт: getting-started.md
+  - Задачи исполнителя:
+      - Рубрики и поиск проектов: projects.md
+      - Уведомления в Telegram: telegram.md
+      - Заказы в CSV и отзывы: orders.md
   - Руководство: guide.md
   - API-справка: api.md
   - Разработка: development.md
@@ -44,7 +48,8 @@ markdown_extensions:
       permalink: true
 
 plugins:
-  - search
+  - search:
+      lang: [ru, en]
   - mkdocstrings:
       handlers:
         python:

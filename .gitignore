@@ -216,3 +216,7 @@ apk-dump/
 .DS_Store
 local_tests/
 scripts/
+
+# Local example output
+/orders.csv
+/seller.sqlite3*

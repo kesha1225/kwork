@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kwork"
-version = "0.2.0"
-description = "Async, typed Python client for kwork.ru (aiohttp + Pydantic) with WebSocket bot and web-flow helpers."
+version = "0.3.0"
+description = "Unofficial async Python SDK for Kwork API: project search, order and review monitoring, messages and WebSocket bots."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.12"
@@ -50,6 +50,7 @@ proxy = [
 ]
 
 [project.urls]
+Changelog = "https://github.com/kesha1225/kwork/blob/master/CHANGELOG.md"
 Homepage = "https://github.com/kesha1225/kwork"
 Repository = "https://github.com/kesha1225/kwork"
 Issues = "https://github.com/kesha1225/kwork/issues"

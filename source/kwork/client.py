@@ -201,7 +201,7 @@ class KworkClient(KworkAPI, OpenAPIMethodsMixin, APKExtraMethodsMixin):
         """
         Получить список проектов.
 
-        categories_ids: ID рубрик через запятую или 'all' для всех рубрик.
+        categories_ids: список ID рубрик, например [11, 79], или ["all"] для всех рубрик.
             Пустой список — выборка по любимым рубрикам.
         price_from: Бюджет от (включительно)
         price_to: Бюджет до (включительно)

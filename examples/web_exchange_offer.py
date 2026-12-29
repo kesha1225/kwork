@@ -1,39 +1,43 @@
+"""Submit one real offer only after explicit confirmation."""
+
+import argparse
 import asyncio
 import os
+from pathlib import Path
 
 from kwork import Kwork
 
 
 async def main() -> None:
-    login = os.environ.get("KWORK_LOGIN")
-    password = os.environ.get("KWORK_PASSWORD")
-    project_id = os.environ.get("KWORK_PROJECT_ID")
-    if not login or not password:
-        raise RuntimeError("Set KWORK_LOGIN and KWORK_PASSWORD env vars to run this example.")
-    if not project_id:
-        raise RuntimeError("Set KWORK_PROJECT_ID env var to run this example.")
-
-    async with Kwork(login=login, password=password) as api:
-        ua = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:147.0) Gecko/20100101 Firefox/147.0"
-
-        await api.web_login(url_to_redirect="/exchange", user_agent=ua)
-
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--project", type=int, required=True)
+    parser.add_argument("--price", type=int, required=True)
+    parser.add_argument("--days", type=int, required=True)
+    parser.add_argument("--title", required=True)
+    parser.add_argument("--description", type=Path, required=True)
+    parser.add_argument("--send", action="store_true", help="Submit the offer and spend connects")
+    args = parser.parse_args()
+    description = args.description.read_text(encoding="utf-8").strip()
+    if (
+        min(args.project, args.price, args.days) < 1
+        or len(description) < 150
+        or not args.title.strip()
+    ):
+        parser.error("Use positive numbers, a title and at least 150 characters of description.")
+    if not args.send:
+        print(f"Preview only: #{args.project}, {args.price} RUB, {args.days} days")
+        print(args.title, description, sep="\n")
+        return
+    async with Kwork(login=os.environ["KWORK_LOGIN"], password=os.environ["KWORK_PASSWORD"]) as api:
+        await api.web_login(url_to_redirect="/exchange")
         result = await api.web.submit_exchange_offer(
-            project_id=int(project_id),
-            offer_type="custom",
-            description="Добрый день! Готов предложить услугу." * 10,  # 150 символов минимум!
-            kwork_duration=3,
-            kwork_price=1000,
-            kwork_name="<div>VB cкрипт приема платежей для сайта</div>",
-            user_agent=ua,
-            raise_on_error=False,
+            project_id=args.project,
+            description=description,
+            kwork_duration=args.days,
+            kwork_price=args.price,
+            kwork_name=args.title,
         )
-
-        print("HTTP:", result["status"])
-        if result["json"] is not None:
-            print("JSON:", result["json"])
-        else:
-            print("TEXT:", result["text"][:500])
+        print("HTTP:", result["status"], "Check offer status on Kwork before retrying.")
 
 
 if __name__ == "__main__":

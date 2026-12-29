@@ -1,10 +1,11 @@
 import asyncio
+import os
 
 from kwork import Kwork
 
 
 async def main() -> None:
-    async with Kwork(login="login", password="password") as api:
+    async with Kwork(login=os.environ["KWORK_LOGIN"], password=os.environ["KWORK_PASSWORD"]) as api:
         categories = await api.get_categories()
 
         for parent in categories:

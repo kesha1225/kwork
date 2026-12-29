@@ -1,10 +1,14 @@
 import asyncio
+import os
 import re
 
 from kwork import KworkBot
 from kwork.schema import Message
 
-bot = KworkBot(login="login", password="password")
+if os.environ.get("KWORK_AUTO_REPLY") != "yes":
+    raise SystemExit("Set KWORK_AUTO_REPLY=yes to send real replies.")
+
+bot = KworkBot(login=os.environ["KWORK_LOGIN"], password=os.environ["KWORK_PASSWORD"])
 
 PRICE_KEYWORDS = ["цена", "стоимость", "сколько стоит", "прайс"]
 PORTFOLIO_KEYWORDS = ["портфолио", "примеры работ", "примеры"]
