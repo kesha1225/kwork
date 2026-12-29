@@ -1,9 +1,9 @@
 # kwork
 
-[![CI](https://github.com/kesha1225/pykwork/actions/workflows/ci.yml/badge.svg)](https://github.com/kesha1225/pykwork/actions/workflows/ci.yml)
+[![CI](https://github.com/kesha1225/kwork/actions/workflows/ci.yml/badge.svg)](https://github.com/kesha1225/kwork/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/kwork.svg)](https://pypi.org/project/kwork/)
 [![Python](https://img.shields.io/pypi/pyversions/kwork.svg)](https://pypi.org/project/kwork/)
-[![License](https://img.shields.io/pypi/l/kwork.svg)](LICENSE)
+[![License](https://img.shields.io/pypi/l/kwork.svg)](https://github.com/kesha1225/kwork/blob/master/LICENSE)
 [![Typing](https://img.shields.io/badge/typing-py.typed-informational.svg)](https://peps.python.org/pep-0561/)
 
 Асинхронная, типизированная Python-библиотека для работы с [kwork.ru](https://kwork.ru/) (aiohttp + Pydantic).
@@ -22,7 +22,7 @@ uv add kwork
 или последняя версия:
 
 ```bash
-uv add git+https://github.com/kesha1225/pykwork
+uv add git+https://github.com/kesha1225/kwork
 ```
 
 Альтернатива (pip):
@@ -56,15 +56,15 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-Ещё примеры см. в `examples/` и в [гайде](docs/guide.md).
+Ещё примеры см. в [examples/](https://github.com/kesha1225/kwork/tree/master/examples) и в [гайде](https://kesha1225.github.io/kwork/guide/).
 
 ## Документация
 
-- [Главная](docs/index.md)
-- [Быстрый старт](docs/getting-started.md)
-- [Гайд (подробно)](docs/guide.md)
-- [API-справка](docs/api.md)
-- [Разработка](docs/development.md)
+- [Главная](https://kesha1225.github.io/kwork/)
+- [Быстрый старт](https://kesha1225.github.io/kwork/getting-started/)
+- [Гайд (подробно)](https://kesha1225.github.io/kwork/guide/)
+- [API-справка](https://kesha1225.github.io/kwork/api/)
+- [Разработка](https://kesha1225.github.io/kwork/development/)
 
 
 ## Contributors
