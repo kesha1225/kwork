@@ -56,7 +56,10 @@ def test_no_countdown_or_own_message():
         )
         b = page(
             projects=[{"id": 1, "time_left": 50}],
-            orders=[{"id": 4, "status": 4, "deadline": 101}],
+            orders=[
+                {"id": 4, "status": 4, "deadline": 101},
+                {"id": 4, "status": 4, "deadline": 102},
+            ],
             dialogs=[
                 {"user_id": 2, "unread": 1, "lastMessage": {"fromUserId": 8}},
                 {"user_id": 3, "unread": 1, "lastMessage": {"fromUserId": 3}},

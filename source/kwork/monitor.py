@@ -36,12 +36,26 @@ def _rows(page: MonitorPage, account: int) -> _State:
         _put(
             rows,
             f"project:{project.id}",
-            project.model_dump(exclude={"time_left", "is_viewed", "profile_picture"}),
+            project.model_dump(
+                include={
+                    "id",
+                    "title",
+                    "description",
+                    "price",
+                    "status",
+                    "category_id",
+                    "possible_price_limit",
+                }
+            ),
         )
     for offer in page.offers:
         _put(rows, f"offer:{offer.id}", offer.model_dump())
     for order in page.orders:
-        _put(rows, f"order:{order.id}", order.model_dump())
+        _put(
+            rows,
+            f"order:{order.id}",
+            order.model_dump(exclude={"deadline"} if order.status != 1 else set()),
+        )
     for dialog in page.dialogs:
         if not dialog.user_id:
             raise ValueError("missing dialog user ID")
@@ -68,17 +82,6 @@ def _change(feed: str, subject: int, old: dict[str, Any] | None, new: dict[str, 
         if old and (old["time"], old["text"]) == (new["time"], new["text"]):
             return None
         return "message.received"
-    if feed == "project" and old:
-        fields = ("title", "description", "price", "status", "category_id", "possible_price_limit")
-        if all(old[k] == new[k] for k in fields):
-            return None
-    if (
-        feed == "order"
-        and new["status"] != 1
-        and old
-        and (old | {"deadline": None}) == (new | {"deadline": None})
-    ):
-        return None
     return f"{feed}.created" if old is None else f"{feed}.updated"
 
 
