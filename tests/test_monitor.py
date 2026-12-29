@@ -1,0 +1,76 @@
+import asyncio
+from unittest.mock import AsyncMock
+
+import pytest
+from kwork import KworkMonitor, KworkClient
+from kwork.schema import Actor, MonitorPage
+
+
+def client(*pages):
+    api = AsyncMock(spec=KworkClient)
+    api.get_me.return_value = Actor(id=8)
+    api.get_monitor_page.side_effect = pages
+    return api
+
+
+def page(**fields):
+    data = dict(projects=[], dialogs=[], orders=[], offers=[], connects={"active_connects": 3})
+    return MonitorPage.model_validate(data | fields)
+
+
+def test_first_page_and_reappearance():
+    async def run():
+        seen = page(projects=[{"id": 2, "title": "A"}])
+        changed = page(projects=[{"id": 2, "title": "B"}, {"id": 3}])
+        monitor = KworkMonitor(client(seen, page(), seen, changed, changed))
+        for _ in range(3):
+            assert await monitor.poll() == []
+        events = await monitor.poll()
+        assert [e.type for e in events] == ["project.updated", "project.created"]
+        events[0].data["title"] = "C"
+        assert await monitor.poll() == []
+
+    asyncio.run(run())
+
+
+def test_failure_and_account_switch_keep_baseline():
+    async def run():
+        api = client(page(), TimeoutError(), page(offers=[{"id": 2}]))
+        monitor = KworkMonitor(api)
+        assert await monitor.poll() == []
+        with pytest.raises(TimeoutError):
+            await monitor.poll()
+        api.get_me.return_value = Actor(id=9)
+        with pytest.raises(ValueError):
+            await monitor.poll()
+        api.get_me.return_value = Actor(id=8)
+        assert (await anext(aiter(monitor))).type == "offer.created"
+
+    asyncio.run(run())
+
+
+def test_no_countdown_or_own_message():
+    async def run():
+        a = page(
+            projects=[{"id": 1, "time_left": 100}], orders=[{"id": 4, "status": 4, "deadline": 100}]
+        )
+        b = page(
+            projects=[{"id": 1, "time_left": 50}],
+            orders=[{"id": 4, "status": 4, "deadline": 101}],
+            dialogs=[
+                {"user_id": 2, "unread": 1, "lastMessage": {"fromUserId": 8}},
+                {"user_id": 3, "unread": 1, "lastMessage": {"fromUserId": 3}},
+            ],
+        )
+        m = KworkMonitor(client(a, b, b))
+        await m.poll()
+        assert [(e.type, e.subject_id) for e in await m.poll()] == [("message.received", 3)]
+        assert await m.poll() == []
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("interval", [0, -1, float("nan"), float("inf"), True])
+def test_invalid_interval(interval):
+    with pytest.raises(ValueError):
+        KworkMonitor(client(), interval=interval)

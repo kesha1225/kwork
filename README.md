@@ -83,3 +83,15 @@ for order in page.orders:
 ## Contributors
 
 - [@iamlostshe](https://github.com/iamlostshe)
+
+## События продавца
+
+```python
+from kwork import KworkMonitor
+
+async def watch(api):
+    async for event in KworkMonitor(api, interval=180):
+        print(event.type, event.subject_id)
+```
+
+Передайте открытый клиент. Первый опрос запоминает состояние без событий. Для разовой проверки используйте `await monitor.poll()` на том же экземпляре монитора.
