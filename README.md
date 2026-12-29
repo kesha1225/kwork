@@ -58,6 +58,19 @@ asyncio.run(main())
 
 Ещё примеры см. в [examples/](https://github.com/kesha1225/kwork/tree/master/examples) и в [гайде](https://kesha1225.github.io/kwork/guide/).
 
+## Снимок аккаунта исполнителя
+
+Внутри `async with Kwork(...) as api`:
+
+```python
+page = await api.get_monitor_page(page=1)
+print(page.connects.active_connects)
+for order in page.orders:
+    print(order.id, order.status, order.unread_tracks)
+```
+
+Метод читает одну страницу проектов, диалогов, заказов и откликов четырьмя запросами. Списки могут обновиться между запросами. Переписка не открывается.
+
 ## Документация
 
 - [Главная](https://kesha1225.github.io/kwork/)
