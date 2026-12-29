@@ -5,7 +5,9 @@ import math
 from collections.abc import AsyncIterator
 from copy import deepcopy
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
+from kwork.monitor_state import checkpoint
 
 from pydantic import BaseModel, TypeAdapter
 from kwork.schema.monitor import _FeedID
@@ -141,16 +143,32 @@ class KworkMonitor:
     """Poll a seller's first pages. A successful first poll establishes the baseline."""
 
     def __init__(
-        self, client: KworkClient, *, interval: float = 180, feedback: bool = False
+        self,
+        client: KworkClient,
+        *,
+        interval: float = 180,
+        feedback: bool = False,
+        state_path: str | Path | None = None,
     ) -> None:
         if isinstance(interval, bool) or not math.isfinite(interval) or interval <= 0:
             raise ValueError("interval must be positive and finite")
-        self.client = client
+        self._client = client
         self.interval = interval
         self._feedback = feedback
+        self._path = Path(state_path).absolute() if state_path is not None else None
         self._lock = asyncio.Lock()
         self._account: int | None = None
         self._state: _State = {}
+
+    @property
+    def client(self) -> KworkClient:
+        return self._client
+
+    @client.setter
+    def client(self, value: KworkClient) -> None:
+        if self._lock.locked():
+            raise ValueError("account changed during poll: cannot replace client")
+        self._client = value
 
     async def poll(self) -> list[MonitorEvent]:
         """Read changes since the last successful poll without marking messages read."""
@@ -163,20 +181,26 @@ class KworkMonitor:
             rows = _rows(page, actor.id)
             if self._feedback:
                 rows.update(await _feedback_rows(client, actor, page))
-            if (await client.get_me()).id != actor.id or self.client is not client:
+            if (await client.get_me()).id != actor.id:
                 raise ValueError("account changed during poll")
-            events = []
-            if self._account is not None:
-                for key, item in rows.items():
-                    old = self._state.get(key)
-                    if old == item:
-                        continue
-                    feed, raw_id = key.split(":")[:2]
-                    subject = int(raw_id)
-                    kind = _change(feed, subject, old, item)
-                    if kind:
-                        events.append(MonitorEvent(kind, subject, deepcopy(item)))
-            self._state.update(rows)
+            if self._path is None:
+                events = _events(rows, self._state if self._account is not None else None)
+                self._state.update(rows)
+            else:
+                worker = asyncio.get_running_loop().run_in_executor(
+                    None, _persist, self._path, actor.id, self._feedback, rows
+                )
+                # Cancellation cannot stop a running SQLite write. Keep the poll lock
+                # until it finishes so a retry cannot commit ahead of this snapshot.
+                cancelled: asyncio.CancelledError | None = None
+                while not worker.done():
+                    try:
+                        await asyncio.wait({worker})
+                    except asyncio.CancelledError as exc:
+                        cancelled = exc
+                if cancelled is not None:
+                    raise cancelled from worker.exception()
+                events = worker.result()
             self._account = actor.id
             return events
 
@@ -185,3 +209,24 @@ class KworkMonitor:
             for event in await self.poll():
                 yield event
             await asyncio.sleep(self.interval)
+
+
+def _events(rows: _State, previous: _State | None) -> list[MonitorEvent]:
+    if previous is None:
+        return []
+    events = []
+    for key, item in rows.items():
+        old = previous.get(key)
+        if old == item:
+            continue
+        feed, raw_id = key.split(":")[:2]
+        subject = int(raw_id)
+        kind = _change(feed, subject, old, item)
+        if kind:
+            events.append(MonitorEvent(kind, subject, deepcopy(item)))
+    return events
+
+
+def _persist(path: Path, account: int, feedback: bool, rows: _State) -> list[MonitorEvent]:
+    with checkpoint(path, account, feedback, rows) as previous:
+        return _events(rows, previous)

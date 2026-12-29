@@ -262,3 +262,130 @@ def test_remarking_an_order_entry_does_not_repeat_notification():
             assert await m.poll() == []
 
     asyncio.run(run())
+
+
+def test_restart_and_account_isolation(tmp_path):
+    async def run():
+        path = tmp_path / "monitor.db"
+        changed = page(projects=[{"id": 3, "title": "alpha"}])
+
+        async def poll(data, uid=8):
+            api = client(data)
+            api.get_me.return_value = Actor(id=uid)
+            return await KworkMonitor(api, state_path=path).poll()
+
+        assert await poll(page()) == []
+        with pytest.raises(ValueError, match="account"):
+            await poll(changed, 9)
+        assert (await poll(changed))[0].type == "project.created"
+        assert await poll(page()) == []
+        assert await poll(changed) == []
+        assert (await poll(page(projects=[{"id": 3, "title": "beta"}])))[
+            0
+        ].type == "project.updated"
+
+    asyncio.run(run())
+
+
+def test_restart_feedback_and_mode_mismatch(tmp_path):
+    async def run():
+        path = tmp_path / "feedback.db"
+        api = client(page(), page(), page(), page())
+        api.user_reviews.side_effect = [
+            {"response": rows} for rows in [[], [{"id": 5}], [{"id": 5}]]
+        ]
+
+        async def poll(feedback=True):
+            return await KworkMonitor(api, state_path=str(path), feedback=feedback).poll()
+
+        await poll()
+        with pytest.raises(ValueError, match="feedback"):
+            await poll(False)
+        assert (await poll())[0].type == "review.created"
+        assert await poll() == []
+
+    asyncio.run(run())
+
+
+def test_checkpoint_rollback_on_error(tmp_path):
+    from kwork.monitor_state import checkpoint
+
+    path = tmp_path / "rollback.db"
+    with checkpoint(path, 8, False, {"a": {"id": 1}}) as old:
+        assert old is None
+    with pytest.raises(RuntimeError):
+        with checkpoint(path, 8, False, {"a": {"id": 2}}):
+            raise RuntimeError("abort")
+    with checkpoint(path, 8, False, {"a": {"id": 3}}) as old:
+        assert old == {"a": {"id": 1}}
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_cancelled_poll_waits_for_checkpoint_before_retry(tmp_path, monkeypatch, fail):
+    import threading
+    from kwork import monitor
+
+    persist = monitor._persist
+    release = threading.Event()
+
+    async def run():
+        loop = asyncio.get_running_loop()
+        started = asyncio.Event()
+
+        def delay(*args):
+            loop.call_soon_threadsafe(started.set)
+            assert release.wait(5)
+            if fail and not args[-1].get("offer:4"):
+                raise OSError("disk error")
+            return persist(*args)
+
+        monkeypatch.setattr(monitor, "_persist", delay)
+        changed = page(offers=[dict(id=4)])
+        api = client(page(), changed, changed)
+        m = KworkMonitor(api, state_path=tmp_path / "state.db")
+        first = asyncio.create_task(m.poll())
+        try:
+            await asyncio.wait_for(started.wait(), 3)
+            first.cancel()
+            await asyncio.sleep(0)
+            first.cancel()
+            second = asyncio.create_task(m.poll())
+            await asyncio.sleep(0)
+            assert api.get_monitor_page.await_count == 1
+        finally:
+            release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        if fail:
+            assert await second == []
+        else:
+            assert (await second)[0].type == "offer.created"
+        assert await m.poll() == []
+
+    asyncio.run(run())
+
+
+def test_client_replaced_while_committing(tmp_path, monkeypatch):
+    from kwork import monitor
+
+    persist = monitor._persist
+
+    async def run():
+        m = KworkMonitor(
+            client(page(), page(offers=[dict(id=4)])), state_path=tmp_path / "state.db"
+        )
+        await m.poll()
+        original = m.client
+
+        def replace(*args):
+            with pytest.raises(ValueError, match="cannot replace client"):
+                m.client = client()
+            return persist(*args)
+
+        monkeypatch.setattr(monitor, "_persist", replace)
+        assert (await m.poll())[0].type == "offer.created"
+        assert m.client is original
+        m.client = client(page(offers=[dict(id=4)]))
+        assert await m.poll() == []
+
+    asyncio.run(run())
