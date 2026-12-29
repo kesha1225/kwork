@@ -246,3 +246,19 @@ def test_conflicting_order_tracks_are_not_filtered_away():
             await KworkMonitor(api, feedback=True).poll()
 
     asyncio.run(run())
+
+
+def test_remarking_an_order_entry_does_not_repeat_notification():
+    async def run():
+        data = page(orders=[dict(id=4, status=1, unread_tracks=2)])
+        api = client(data, data, data)
+        api.user_reviews.return_value = {"response": []}
+        api.get_tracks.side_effect = [
+            {"response": {"messages": [dict(id=7, from_id=2, is_unread=b)]}}
+            for b in [True, False, True]
+        ]
+        m = KworkMonitor(api, feedback=True)
+        for _ in range(3):
+            assert await m.poll() == []
+
+    asyncio.run(run())
