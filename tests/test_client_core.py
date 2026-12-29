@@ -85,4 +85,16 @@ def test_monitor_page_rejects_incomplete_orders(order) -> None:
     from kwork.schema import MonitorPage
 
     with pytest.raises(ValidationError):
-        MonitorPage.model_validate(dict(projects=[], dialogs=[], connects={}, offers=[], orders=[order]))
+        MonitorPage.model_validate(
+            dict(projects=[], dialogs=[], connects={}, offers=[], orders=[order])
+        )
+
+
+@pytest.mark.parametrize("field", ["price", "deadline", "unread_tracks"])
+def test_monitor_optional_numbers(field):
+    from kwork.schema import WorkerOrder
+
+    for bad in [True, -1]:
+        with pytest.raises(ValidationError):
+            WorkerOrder.model_validate({"id": 42, "status": 1, field: bad})
+    WorkerOrder.model_validate({"id": 42, "status": 1, field: None})
