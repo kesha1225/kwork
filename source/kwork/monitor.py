@@ -81,7 +81,11 @@ def _change(feed: str, subject: int, old: dict[str, Any] | None, new: dict[str, 
     if feed == "dialog":
         if not new["unread"] or new["sender"] not in (None, subject):
             return None
-        if old and (old["time"], old["text"]) == (new["time"], new["text"]):
+        if (
+            old
+            and (old["sender"] is None or new["sender"] is None or old["sender"] == new["sender"])
+            and (old["time"], old["text"]) == (new["time"], new["text"])
+        ):
             return None
         return "message.received"
     return f"{feed}.created" if old is None else f"{feed}.updated"

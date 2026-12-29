@@ -159,3 +159,27 @@ def test_client_replacement_during_poll():
             await m.poll()
 
     asyncio.run(run())
+
+
+def test_echo_from_buyer_is_a_new_message():
+    async def run():
+        def echo(uid):
+            return page(
+                dialogs=[
+                    {
+                        "user_id": 2,
+                        "lastMessage": {
+                            "fromUserId": uid,
+                            "time": 123,
+                            "message": "OK",
+                            "unread": True,
+                        },
+                    }
+                ]
+            )
+
+        m = KworkMonitor(client(echo(8), echo(2)))
+        await m.poll()
+        assert (await m.poll())[0].type == "message.received"
+
+    asyncio.run(run())
