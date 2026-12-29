@@ -7,8 +7,11 @@ from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any
 
+from pydantic import BaseModel, TypeAdapter
+from kwork.schema.monitor import _FeedID
+
 from kwork.client import KworkClient
-from kwork.schema import MonitorPage
+from kwork.schema import Actor, MonitorPage
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,7 +80,50 @@ def _rows(page: MonitorPage, account: int) -> _State:
     return rows
 
 
+class _Feedback(BaseModel):
+    id: _FeedID
+    time_added: int | None = None
+    text: str | None = None
+    auto_mode: str | bool | int | None = None
+    good: bool | None = None
+    bad: bool | None = None
+
+
+class _Track(BaseModel):
+    id: _FeedID
+    from_id: int | None = None
+    sent_timestamp: int | None = None
+    type: int | str | None = None
+    text: str | None = None
+    title: str | None = None
+    is_unread: bool
+
+
+async def _feedback_rows(client: KworkClient, actor: Actor, page: MonitorPage) -> _State:
+    rows = {
+        f"rating:{actor.id}": actor.model_dump(
+            include={"rating", "rating_count", "good_reviews", "bad_reviews"}
+        )
+    }
+    response = await client.user_reviews(user_id=actor.id, type="all", page=1)
+    for feedback in TypeAdapter(list[_Feedback]).validate_python(response["response"]):
+        _put(rows, f"review:{feedback.id}", feedback.model_dump())
+    tracks: _State = {}
+    for order_id in dict.fromkeys(order.id for order in page.orders if order.unread_tracks):
+        result = await client.get_tracks(orderId=order_id, limit=30)
+        for track in TypeAdapter(list[_Track]).validate_python(result["response"]["messages"]):
+            _put(
+                tracks, f"track:{order_id}:{track.id}", track.model_dump() | {"order_id": order_id}
+            )
+    for key, entry in tracks.items():
+        if entry["is_unread"] and entry["from_id"] != actor.id:
+            rows[key] = entry
+    return rows
+
+
 def _change(feed: str, subject: int, old: dict[str, Any] | None, new: dict[str, Any]) -> str | None:
+    if feed == "track":
+        return "order.track" if old is None else "order.track_updated"
     if feed == "dialog":
         if not new["unread"] or new["sender"] not in (None, subject):
             return None
@@ -94,11 +140,14 @@ def _change(feed: str, subject: int, old: dict[str, Any] | None, new: dict[str, 
 class KworkMonitor:
     """Poll a seller's first pages. A successful first poll establishes the baseline."""
 
-    def __init__(self, client: KworkClient, *, interval: float = 180) -> None:
+    def __init__(
+        self, client: KworkClient, *, interval: float = 180, feedback: bool = False
+    ) -> None:
         if isinstance(interval, bool) or not math.isfinite(interval) or interval <= 0:
             raise ValueError("interval must be positive and finite")
         self.client = client
         self.interval = interval
+        self._feedback = feedback
         self._lock = asyncio.Lock()
         self._account: int | None = None
         self._state: _State = {}
@@ -110,7 +159,10 @@ class KworkMonitor:
             actor = await client.get_me()
             if not actor.id or self._account not in (None, actor.id):
                 raise ValueError("missing or changed account ID")
-            rows = _rows(await client.get_monitor_page(), actor.id)
+            page = await client.get_monitor_page()
+            rows = _rows(page, actor.id)
+            if self._feedback:
+                rows.update(await _feedback_rows(client, actor, page))
             if (await client.get_me()).id != actor.id or self.client is not client:
                 raise ValueError("account changed during poll")
             events = []
@@ -119,7 +171,7 @@ class KworkMonitor:
                     old = self._state.get(key)
                     if old == item:
                         continue
-                    feed, raw_id = key.split(":")
+                    feed, raw_id = key.split(":")[:2]
                     subject = int(raw_id)
                     kind = _change(feed, subject, old, item)
                     if kind:
