@@ -129,3 +129,33 @@ def test_conflicting_duplicates_leave_snapshot_unchanged():
         assert await m.poll() == []
 
     asyncio.run(run())
+
+
+def test_read_last_message_overrides_unread_count():
+    async def run():
+        dialog = {
+            "user_id": 2,
+            "unread_count": 1,
+            "lastMessage": {"unread": False, "fromUserId": 2},
+        }
+        m = KworkMonitor(client(page(), page(dialogs=[dialog])))
+        await m.poll()
+        assert await m.poll() == []
+
+    asyncio.run(run())
+
+
+def test_client_replacement_during_poll():
+    async def run():
+        api = client()
+        m = KworkMonitor(api)
+
+        def replace():
+            m.client = client()
+            return page()
+
+        api.get_monitor_page.side_effect = replace
+        with pytest.raises(ValueError, match="account changed"):
+            await m.poll()
+
+    asyncio.run(run())

@@ -68,7 +68,9 @@ def _rows(page: MonitorPage, account: int) -> _State:
                 "time": (last.time if last else None) or dialog.time,
                 "sender": last.from_user_id if last else None,
                 "unread": bool(
-                    dialog.unread_count or dialog.unread or (last.unread if last else False)
+                    last.unread
+                    if last and last.unread is not None
+                    else dialog.unread_count or dialog.unread
                 ),
             },
         )
@@ -100,11 +102,12 @@ class KworkMonitor:
     async def poll(self) -> list[MonitorEvent]:
         """Read changes since the last successful poll without marking messages read."""
         async with self._lock:
-            actor = await self.client.get_me()
+            client = self.client
+            actor = await client.get_me()
             if not actor.id or self._account not in (None, actor.id):
                 raise ValueError("missing or changed account ID")
-            rows = _rows(await self.client.get_monitor_page(), actor.id)
-            if (await self.client.get_me()).id != actor.id:
+            rows = _rows(await client.get_monitor_page(), actor.id)
+            if (await client.get_me()).id != actor.id or self.client is not client:
                 raise ValueError("account changed during poll")
             events = []
             if self._account is not None:
