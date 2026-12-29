@@ -73,14 +73,16 @@ def test_monitor_page_reads_only_seller_feeds() -> None:
     assert all(c.kwargs["page"] == 2 and c.kwargs["use_token"] for c in request.await_args_list)
 
 
-def test_monitor_page_rejects_invalid_page_before_request() -> None:
+@pytest.mark.parametrize("page", [0, -1, True, 1.5])
+def test_monitor_page_rejects_invalid_page_before_request(page) -> None:
     client = KworkClient(login="x", password="y")
     with pytest.raises(ValueError, match="positive"):
-        asyncio.run(client.get_monitor_page(0))
+        asyncio.run(client.get_monitor_page(page))
 
 
-def test_monitor_page_rejects_incomplete_orders() -> None:
+@pytest.mark.parametrize("order", [{}, {"id": True, "status": 1}, {"id": 1, "status": False}])
+def test_monitor_page_rejects_incomplete_orders(order) -> None:
     from kwork.schema import MonitorPage
 
     with pytest.raises(ValidationError):
-        MonitorPage.model_validate(dict(projects=[], dialogs=[], connects={}, offers=[], orders=[{}]))
+        MonitorPage.model_validate(dict(projects=[], dialogs=[], connects={}, offers=[], orders=[order]))

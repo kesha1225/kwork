@@ -230,7 +230,7 @@ class KworkClient(KworkAPI, OpenAPIMethodsMixin, APKExtraMethodsMixin):
 
     async def get_monitor_page(self, page: int = 1) -> MonitorPage:
         """Fetch one page per seller feed without opening conversations."""
-        if page < 1:
+        if type(page) is not int or page < 1:
             raise ValueError("page must be positive")
         projects = await self.projects(categories="all", page=page)
         dialogs = await self.dialogs(page=page)
