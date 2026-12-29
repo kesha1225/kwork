@@ -183,3 +183,53 @@ def test_echo_from_buyer_is_a_new_message():
         assert (await m.poll())[0].type == "message.received"
 
     asyncio.run(run())
+
+
+def test_feedback_and_order_tracks():
+    async def run():
+        data = page(orders=[dict(id=4, status=1, unread_tracks=2)])
+        api = client(data, data, data, data)
+        review = {"id": 2, "bad": True, "auto_mode": "time_over"}
+        api.user_reviews.side_effect = [
+            {"response": rows}
+            for rows in [[], [review], [review | {"text": "late"}], [review | {"text": "late"}]]
+        ]
+        api.get_tracks.return_value = {"response": {"messages": []}}
+        m = KworkMonitor(api, feedback=True)
+        assert await m.poll() == []
+        api.get_me.return_value = Actor(id=8, rating=4.5)
+        api.get_tracks.return_value = {
+            "response": {
+                "messages": [
+                    dict(id=i, from_id=u, is_unread=b)
+                    for i, u, b in [(5, 8, True), (6, 3, False), (7, 3, True)]
+                ]
+            }
+        }
+        events = await m.poll()
+        assert [(e.type, e.subject_id) for e in events] == [
+            ("rating.updated", 8),
+            ("review.created", 2),
+            ("order.track", 4),
+        ]
+        assert events[1].data["auto_mode"] == "time_over"
+        assert events[2].data["id"] == 7
+        assert [e.type for e in await m.poll()] == ["review.updated"]
+        assert await m.poll() == []
+
+    asyncio.run(run())
+
+
+def test_feedback_error_does_not_consume_changes():
+    async def run():
+        changed = page(offers=[dict(id=3)])
+        api = client(page(), changed, changed)
+        api.user_reviews.side_effect = [{"response": []}, TimeoutError(), {"response": []}]
+        m = KworkMonitor(api, feedback=True)
+        await m.poll()
+        with pytest.raises(TimeoutError):
+            await m.poll()
+        assert (await m.poll())[0].type == "offer.created"
+        api.get_tracks.assert_not_called()
+
+    asyncio.run(run())
