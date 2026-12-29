@@ -74,3 +74,32 @@ def test_no_countdown_or_own_message():
 def test_invalid_interval(interval):
     with pytest.raises(ValueError):
         KworkMonitor(client(), interval=interval)
+
+
+def test_remarking_read_message_is_not_a_new_message():
+    async def run():
+        def snapshot(unread):
+            return page(
+                dialogs=[{"user_id": 2, "unread": unread, "last_message": "hello", "time": 123}]
+            )
+
+        m = KworkMonitor(client(page(), snapshot(1), snapshot(0), snapshot(1)))
+        await m.poll()
+        assert len(await m.poll()) == 1
+        assert await m.poll() == []
+        assert await m.poll() == []
+
+    asyncio.run(run())
+
+
+def test_account_changed_during_read():
+    async def run():
+        api = client(page(), page(offers=[{"id": 2}]), page(offers=[{"id": 2}]))
+        api.get_me.side_effect = [Actor(id=i) for i in [8, 8, 8, 9, 8, 8]]
+        m = KworkMonitor(api)
+        await m.poll()
+        with pytest.raises(ValueError, match="account changed"):
+            await m.poll()
+        assert (await m.poll())[0].type == "offer.created"
+
+    asyncio.run(run())

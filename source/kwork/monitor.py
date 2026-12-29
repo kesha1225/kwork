@@ -54,6 +54,8 @@ def _change(feed: str, subject: int, old: dict[str, Any] | None, new: dict[str, 
     if feed == "dialog":
         if not new["unread"] or new["sender"] not in (None, subject):
             return None
+        if old and (old | {"unread": True}) == new:
+            return None
         return "message.received"
     if feed == "project" and old:
         fields = ("title", "description", "price", "status", "category_id", "possible_price_limit")
@@ -88,6 +90,8 @@ class KworkMonitor:
             if not actor.id or self._account not in (None, actor.id):
                 raise ValueError("missing or changed account ID")
             rows = _rows(await self.client.get_monitor_page(), actor.id)
+            if (await self.client.get_me()).id != actor.id:
+                raise ValueError("account changed during poll")
             events = []
             if self._account is not None:
                 for key, item in rows.items():
