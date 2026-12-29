@@ -5,6 +5,7 @@
 - API-клиент для `api.kwork.ru`
 - Web-flow для `kwork.ru` (web-куки через официальную mobile-цепочку `/getWebAuthToken`)
 - WebSocket-события и боты (`KworkBot`)
+- `await api.get_monitor_page()` — проекты, коннекты, диалоги, заказы и отклики исполнителя
 - Типизированные модели (`pydantic`)
 
 ## Быстрый старт

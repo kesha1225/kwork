@@ -8,6 +8,7 @@ from kwork.schema import (
     Connects,
     DialogMessage,
     InboxMessage,
+    MonitorPage,
     ParentCategory,
     User,
     WantWorker,
@@ -226,3 +227,21 @@ class KworkClient(KworkAPI, OpenAPIMethodsMixin, APKExtraMethodsMixin):
             query=query,
         )
         return [WantWorker(**p) for p in data["response"]]
+
+    async def get_monitor_page(self, page: int = 1) -> MonitorPage:
+        """Fetch one page per seller feed without opening conversations."""
+        if page < 1:
+            raise ValueError("page must be positive")
+        projects = await self.projects(categories="all", page=page)
+        dialogs = await self.dialogs(page=page)
+        orders = await self.worker_orders(filter="all", page=page)
+        offers = await self.offers(page=page)
+        return MonitorPage.model_validate(
+            {
+                "projects": projects["response"],
+                "connects": projects["connects"],
+                "dialogs": dialogs["response"],
+                "orders": orders["response"]["orders"],
+                "offers": offers["response"],
+            }
+        )

@@ -7,6 +7,7 @@ from kwork.schema.event import BaseEvent, EventType, Notify
 from kwork.schema.inbox import InboxMessage
 from kwork.schema.kwork_object import KworkObject
 from kwork.schema.message import Message, MessageModel
+from kwork.schema.monitor import MonitorPage, WorkerOffer, WorkerOrder
 from kwork.schema.project import Project, WantWorker
 from kwork.schema.user import User
 
@@ -23,10 +24,13 @@ __all__ = (
     "KworkObject",
     "Message",
     "MessageModel",
+    "MonitorPage",
     "Notify",
     "ParentCategory",
     "Project",
     "SubCategory",
     "User",
     "WantWorker",
+    "WorkerOffer",
+    "WorkerOrder",
 )
