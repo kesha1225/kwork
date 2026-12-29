@@ -177,9 +177,20 @@ class KworkMonitor:
                 events = _events(rows, self._state if self._account is not None else None)
                 self._state.update(rows)
             else:
-                events = await asyncio.to_thread(
-                    _persist, self._path, actor.id, self._feedback, rows
+                worker = asyncio.get_running_loop().run_in_executor(
+                    None, _persist, self._path, actor.id, self._feedback, rows
                 )
+                # Cancellation cannot stop a running SQLite write. Keep the poll lock
+                # until it finishes so a retry cannot commit ahead of this snapshot.
+                cancelled = False
+                while not worker.done():
+                    try:
+                        await asyncio.shield(worker)
+                    except asyncio.CancelledError:
+                        cancelled = True
+                events = worker.result()
+                if cancelled:
+                    raise asyncio.CancelledError
             self._account = actor.id
             return events
 

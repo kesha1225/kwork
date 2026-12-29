@@ -318,3 +318,42 @@ def test_checkpoint_rollback_on_error(tmp_path):
             raise RuntimeError("abort")
     with checkpoint(path, 8, False, {"a": {"id": 3}}) as old:
         assert old == {"a": {"id": 1}}
+
+
+def test_cancelled_poll_waits_for_checkpoint_before_retry(tmp_path, monkeypatch):
+    import threading
+    from kwork import monitor
+
+    persist = monitor._persist
+    release = threading.Event()
+
+    async def run():
+        loop = asyncio.get_running_loop()
+        started = asyncio.Event()
+
+        def delay(*args):
+            loop.call_soon_threadsafe(started.set)
+            assert release.wait(5)
+            return persist(*args)
+
+        monkeypatch.setattr(monitor, "_persist", delay)
+        changed = page(offers=[dict(id=4)])
+        api = client(page(), changed, changed)
+        m = KworkMonitor(api, state_path=tmp_path / "state.db")
+        first = asyncio.create_task(m.poll())
+        try:
+            await asyncio.wait_for(started.wait(), 3)
+            first.cancel()
+            await asyncio.sleep(0)
+            first.cancel()
+            second = asyncio.create_task(m.poll())
+            await asyncio.sleep(0)
+            assert api.get_monitor_page.await_count == 1
+        finally:
+            release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        assert (await second)[0].type == "offer.created"
+        assert await m.poll() == []
+
+    asyncio.run(run())
