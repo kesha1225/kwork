@@ -262,3 +262,59 @@ def test_remarking_an_order_entry_does_not_repeat_notification():
             assert await m.poll() == []
 
     asyncio.run(run())
+
+
+def test_restart_and_account_isolation(tmp_path):
+    async def run():
+        path = tmp_path / "monitor.db"
+        changed = page(projects=[{"id": 3, "title": "alpha"}])
+
+        async def poll(data, uid=8):
+            api = client(data)
+            api.get_me.return_value = Actor(id=uid)
+            return await KworkMonitor(api, state_path=path).poll()
+
+        assert await poll(page()) == []
+        with pytest.raises(ValueError, match="account"):
+            await poll(changed, 9)
+        assert (await poll(changed))[0].type == "project.created"
+        assert await poll(page()) == []
+        assert await poll(changed) == []
+        assert (await poll(page(projects=[{"id": 3, "title": "beta"}])))[
+            0
+        ].type == "project.updated"
+
+    asyncio.run(run())
+
+
+def test_restart_feedback_and_mode_mismatch(tmp_path):
+    async def run():
+        path = tmp_path / "feedback.db"
+        api = client(page(), page(), page(), page())
+        api.user_reviews.side_effect = [
+            {"response": rows} for rows in [[], [{"id": 5}], [{"id": 5}]]
+        ]
+
+        async def poll(feedback=True):
+            return await KworkMonitor(api, state_path=str(path), feedback=feedback).poll()
+
+        await poll()
+        with pytest.raises(ValueError, match="feedback"):
+            await poll(False)
+        assert (await poll())[0].type == "review.created"
+        assert await poll() == []
+
+    asyncio.run(run())
+
+
+def test_checkpoint_rollback_on_error(tmp_path):
+    from kwork.monitor_state import checkpoint
+
+    path = tmp_path / "rollback.db"
+    with checkpoint(path, 8, False, {"a": {"id": 1}}) as old:
+        assert old is None
+    with pytest.raises(RuntimeError):
+        with checkpoint(path, 8, False, {"a": {"id": 2}}):
+            raise RuntimeError("abort")
+    with checkpoint(path, 8, False, {"a": {"id": 3}}) as old:
+        assert old == {"a": {"id": 1}}
